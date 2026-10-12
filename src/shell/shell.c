@@ -340,6 +340,7 @@ cmd_parse_sw(char **cmd_str, a_ulong_t * arg_val)
 				    api_id == SW_CMD_FLOW_IPV63T_SHOW ||
 				    api_id == SW_CMD_FLOW_IPV45T_SHOW ||
 				    api_id == SW_CMD_FLOW_IPV65T_SHOW ||
+				    api_id == SW_CMD_FLOW_ENTRY_SHOW ||
 				    api_id == SW_CMD_NAT_SHOW ||
 				    api_id == SW_CMD_NAPT_SHOW ||
 				    api_id == SW_CMD_FLOW_SHOW ||

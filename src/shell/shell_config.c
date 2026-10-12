@@ -1144,6 +1144,7 @@ struct cmd_des_t gcmd_des[] =
             {"entry", "add", "add flow entry", "<add_mode>", SW_API_FLOW_ENTRY_ADD, NULL},
             {"entry", "del", "del flow entry", "<del_mode>", SW_API_FLOW_ENTRY_DEL, NULL},
             {"entry", "get", "get flow entry", "<get_mode>", SW_API_FLOW_ENTRY_GET, NULL},
+            {"entry", "show", "show all flow entries", "", SW_CMD_FLOW_ENTRY_SHOW, cmd_show_flow_entry_all},
             {"flowipv43tuple", "show", "show flow ipv4 3 tuple entries", "", SW_CMD_FLOW_IPV43T_SHOW, cmd_show_flow_ipv4_3tuple},
             {"flowipv45tuple", "show", "show flow ipv4 5 tuple entries", "", SW_CMD_FLOW_IPV45T_SHOW, cmd_show_flow_ipv4_5tuple},
             {"flowipv63tuple", "show", "show flow ipv6 3 tuple entries", "", SW_CMD_FLOW_IPV63T_SHOW, cmd_show_flow_ipv6_3tuple},

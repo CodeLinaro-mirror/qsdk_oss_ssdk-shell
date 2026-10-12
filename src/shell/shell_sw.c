@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include "shell.h"
 #include "fal.h"
+#include "shell_io.h"
 
 static int sw_devid = 0;
 
@@ -457,8 +458,15 @@ cmd_show_host_ipv6M(a_ulong_t *arg_val)
     return SW_OK;
 }
 
-sw_error_t
-cmd_show_flow_entry(a_ulong_t *arg_val, a_uint32_t type)
+/*
+ * 6-tuple entry_id is the flow table index (two entries per 6-tuple), so
+ * walk the whole flow table: IN_FLOW_TBL_NUM = 2 * IN_FLOW_6TUPLE_TBL_NUM.
+ */
+#define FLOW_6TUPLE_WALK_NUM_JHPPE	16384
+#define FLOW_6TUPLE_WALK_NUM_HMSPPE	4096
+
+static a_uint32_t
+cmd_show_flow_entry_cnt(a_ulong_t *arg_val, a_uint32_t type)
 {
     sw_error_t rtn;
     a_uint32_t cnt = 0;
@@ -485,7 +493,97 @@ cmd_show_flow_entry(a_ulong_t *arg_val, a_uint32_t type)
         cnt++;
     }
 
-    dprintf("\nflow total %d entries\n", cnt);
+    return cnt;
+}
+
+/*
+ * 6-tuple entries are read by index with SW_API_FLOW_ENTRY_GET instead of
+ * SW_API_FLOWENTRY_NEXT, since an SSDK without 6-tuple next support loops
+ * forever in the kernel on that next mode. A 6-tuple entry takes two
+ * hardware entries starting at an even index.
+ *
+ * Such an SSDK also returns the 5-tuple entries for the 6-tuple get, since
+ * they share the same entry_type, so drop the entries with a 5-tuple
+ * protocol, which are already counted as 5-tuple entries.
+ */
+static a_uint32_t
+cmd_show_flow_6tuple_entry_cnt(a_uint32_t type)
+{
+    sw_error_t rtn;
+    a_uint32_t i, num, cnt = 0;
+    a_uint16_t rtn_size = sizeof(sw_error_t);
+    a_uint16_t p_size = sizeof(a_ulong_t);
+    fal_flow_entry_t *flow_entry = (fal_flow_entry_t *)(ioctl_buf+(rtn_size+p_size-1)/p_size);
+
+    if (ssdk_cfg.init_cfg.chip_type == CHIP_JHPPE ||
+	ssdk_cfg.init_cfg.chip_type == CHIP_BLMPPE)
+        num = FLOW_6TUPLE_WALK_NUM_JHPPE;
+    else if (ssdk_cfg.init_cfg.chip_type == CHIP_HMSPPE)
+        num = FLOW_6TUPLE_WALK_NUM_HMSPPE;
+    else
+        return 0;
+
+    for (i = 0; i < num; i += 2)
+    {
+        aos_mem_zero(flow_entry, sizeof (fal_flow_entry_t));
+        flow_entry->entry_id = i;
+        flow_entry->entry_type = type;
+
+        rtn = fal_flow_entry_get(get_devid(), FAL_FLOW_OP_MODE_INDEX, flow_entry);
+        if (SW_BUSY == rtn)
+        {
+            dprintf("\nflow entry %u read timeout, stop the walk\n", i);
+            break;
+        }
+        if ((SW_OK != rtn) || flow_entry->invalid ||
+                (flow_entry->entry_type != type) ||
+                (flow_entry->protocol < FAL_FLOW_NATT))
+            continue;
+
+        cmd_data_print_flow((a_uint8_t *)"Flowentry", (a_uint32_t *) flow_entry,
+                sizeof(fal_flow_entry_t));
+        cnt++;
+    }
+
+    return cnt;
+}
+
+sw_error_t
+cmd_show_flow_entry(a_ulong_t *arg_val, a_uint32_t type)
+{
+    dprintf("\nflow total %u entries\n", cmd_show_flow_entry_cnt(arg_val, type));
+
+    return SW_OK;
+}
+
+sw_error_t
+cmd_show_flow_entry_all(a_ulong_t *arg_val)
+{
+    a_uint32_t i, cnt, total = 0;
+    struct {
+        a_uint32_t type;
+        const char *name;
+    } flow_types[] = {
+        {FAL_FLOW_IP4_3TUPLE_ADDR, "ipv4 3 tuple"},
+        {FAL_FLOW_IP4_5TUPLE_ADDR, "ipv4 5 tuple"},
+        {FAL_FLOW_IP6_3TUPLE_ADDR, "ipv6 3 tuple"},
+        {FAL_FLOW_IP6_5TUPLE_ADDR, "ipv6 5 tuple"},
+        {FAL_FLOW_IP4_6TUPLE_ADDR, "ipv4 6 tuple"},
+        {FAL_FLOW_IP6_6TUPLE_ADDR, "ipv6 6 tuple"},
+    };
+
+    for (i = 0; i < sizeof(flow_types) / sizeof(flow_types[0]); i++)
+    {
+        dprintf("\n========== flow %s entries ==========", flow_types[i].name);
+        if (flow_types[i].type & (FAL_FLOW_IP4_6TUPLE_ADDR | FAL_FLOW_IP6_6TUPLE_ADDR))
+            cnt = cmd_show_flow_6tuple_entry_cnt(flow_types[i].type);
+        else
+            cnt = cmd_show_flow_entry_cnt(arg_val, flow_types[i].type);
+        dprintf("\nflow %s total %u entries\n", flow_types[i].name, cnt);
+        total += cnt;
+    }
+
+    dprintf("\nflow total %u entries\n", total);
 
     return SW_OK;
 }

@@ -30,6 +30,7 @@ extern "C" {
     sw_error_t cmd_show_flow_ipv4_5tuple(a_ulong_t *arg_val);
     sw_error_t cmd_show_flow_ipv6_3tuple(a_ulong_t *arg_val);
     sw_error_t cmd_show_flow_ipv6_5tuple(a_ulong_t *arg_val);
+    sw_error_t cmd_show_flow_entry_all(a_ulong_t *arg_val);
     sw_error_t cmd_show_nat(a_ulong_t *arg_val);
     sw_error_t cmd_show_napt(a_ulong_t *arg_val);
     sw_error_t cmd_show_intfmac(a_ulong_t *arg_val);
